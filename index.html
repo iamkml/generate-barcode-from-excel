@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Order ID with Tracking ID Barcodes</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f9; }
+    .upload-box { margin-bottom: 20px; }
+    .order-box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .order-title { font-size: 18px; font-weight: bold; margin-bottom: 10px; color: #333; }
+    .tracking { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 10px; }
+    .tracking-item { text-align: center; }
+    svg { width: 200px; height: 80px; }
+    h2{ text-align: center; }
+  </style>
+</head>
+<body class="bg-body-secondary">
+  <div class="container">
+    <h2 class="text-center">Excel Order IDs with Tracking ID Barcodes</h2>
+  <div class="mb-3">
+    <!-- <label for="formFile" class="form-label">Choose Your Excel Sheet</label> -->
+    <!-- <input class="form-control" type="file" id="formFile"> -->
+    <input class="form-control" type="file" id="upload" accept=".xlsx,.xls">
+  </div>
+
+  <div class="upload-box">
+  </div>
+
+  <div id="output"></div>
+  </div>
+
+  <script>
+    document.getElementById("upload").addEventListener("change", handleFile);
+
+    function handleFile(e) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const data = new Uint8Array(event.target.result);
+        const workbook = XLSX.read(data, { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet);
+
+        let grouped = {};
+        json.forEach(row => {
+          const orderId = row["ORDER ID"];
+          const trackingId = row["TRACKING ID"];
+          if (orderId && trackingId) {
+            if (!grouped[orderId]) grouped[orderId] = [];
+            grouped[orderId].push(trackingId);
+          }
+        });
+
+        let outputDiv = document.getElementById("output");
+        outputDiv.innerHTML = "";
+
+        Object.keys(grouped).forEach(orderId => {
+          let box = document.createElement("div");
+          box.className = "order-box";
+
+          let title = document.createElement("div");
+          title.className = "order-title";
+          title.textContent = "Order ID: " + orderId;
+          box.appendChild(title);
+
+          let trackContainer = document.createElement("div");
+          trackContainer.className = "tracking";
+
+          grouped[orderId].forEach((trackingId, index) => {
+            let trackDiv = document.createElement("div");
+            trackDiv.className = "tracking-item";
+
+            let svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.id = "barcode-" + orderId + "-" + index;
+            trackDiv.appendChild(svg);
+
+            let label = document.createElement("div");
+            label.textContent = trackingId;
+            trackDiv.appendChild(label);
+
+            trackContainer.appendChild(trackDiv);
+
+            // Generate Barcode as SVG
+            JsBarcode(svg, trackingId, { format: "CODE128", displayValue: false });
+          });
+
+          box.appendChild(trackContainer);
+          outputDiv.appendChild(box);
+        });
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+</body>
+</html>
